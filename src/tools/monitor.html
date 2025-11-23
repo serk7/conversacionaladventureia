@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ca">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Conversational Adventure IA - Monitor</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: #1e1e1e;
+        color: #d4d4d4;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      .container {
+        display: grid;
+        grid-template-columns: 1fr 400px;
+        grid-template-rows: 60px 1fr;
+        height: 100vh;
+        gap: 10px;
+        padding: 10px;
+      }
+
+      .header {
+        grid-column: 1 / -1;
+        background: #252526;
+        border-radius: 8px;
+        padding: 15px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      }
+
+      .header h1 {
+        font-size: 24px;
+        color: #ffffff;
+      }
+
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .status-indicator {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #4ec9b0;
+        animation: pulse 2s infinite;
+      }
+
+      .status-indicator.disconnected {
+        background: #f48771;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      .screenshot-panel {
+        background: #252526;
+        border-radius: 8px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      }
+
+      .screenshot-panel h2 {
+        margin-bottom: 15px;
+        color: #4ec9b0;
+        font-size: 18px;
+      }
+
+      .screenshot-container {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: #1e1e1e;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .screenshot-container img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        border-radius: 4px;
+      }
+
+      .screenshot-container.empty {
+        color: #6e6e6e;
+        font-style: italic;
+      }
+
+      .logs-panel {
+        background: #252526;
+        border-radius: 8px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      }
+
+      .logs-panel h2 {
+        margin-bottom: 15px;
+        color: #4ec9b0;
+        font-size: 18px;
+      }
+
+      .logs-container {
+        flex: 1;
+        background: #1e1e1e;
+        border-radius: 4px;
+        padding: 15px;
+        overflow-y: auto;
+        font-family: 'Consolas', 'Courier New', monospace;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      .logs-container::-webkit-scrollbar {
+        width: 10px;
+      }
+
+      .logs-container::-webkit-scrollbar-track {
+        background: #1e1e1e;
+      }
+
+      .logs-container::-webkit-scrollbar-thumb {
+        background: #424242;
+        border-radius: 5px;
+      }
+
+      .logs-container::-webkit-scrollbar-thumb:hover {
+        background: #4e4e4e;
+      }
+
+      .log-entry {
+        margin-bottom: 8px;
+        padding: 4px 8px;
+        background: #2d2d30;
+        border-left: 3px solid #4ec9b0;
+        border-radius: 2px;
+        word-wrap: break-word;
+      }
+
+      .log-entry:nth-child(even) {
+        background: #323233;
+      }
+
+      .empty-logs {
+        color: #6e6e6e;
+        font-style: italic;
+        text-align: center;
+        padding: 20px;
+      }
+
+      .timestamp {
+        font-size: 11px;
+        color: #858585;
+        margin-left: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🎮 Conversational Adventure IA Monitor</h1>
+        <div class="status">
+          <span id="statusText">Connectant...</span>
+          <div class="status-indicator disconnected" id="statusIndicator"></div>
+        </div>
+      </div>
+
+      <div class="screenshot-panel">
+        <h2>📸 Screenshot del Joc</h2>
+        <div class="screenshot-container empty" id="screenshotContainer">Esperant captura...</div>
+      </div>
+
+      <div class="logs-panel">
+        <h2>📝 Registre d'esdeveniments</h2>
+        <div class="logs-container" id="logsContainer">
+          <div class="empty-logs">Esperant registres...</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let ws;
+      let reconnectInterval;
+      const statusIndicator = document.getElementById('statusIndicator');
+      const statusText = document.getElementById('statusText');
+      const screenshotContainer = document.getElementById('screenshotContainer');
+      const logsContainer = document.getElementById('logsContainer');
+
+      function connect() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}`;
+
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+          console.log('WebSocket connectat');
+          statusIndicator.classList.remove('disconnected');
+          statusText.textContent = 'Connectat';
+          clearInterval(reconnectInterval);
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            updateScreenshot(data.screenshot);
+            updateLogs(data.logs);
+          } catch (error) {
+            console.error('Error processant missatge:', error);
+          }
+        };
+
+        ws.onerror = (error) => {
+          console.error('WebSocket error:', error);
+        };
+
+        ws.onclose = () => {
+          console.log('WebSocket desconnectat');
+          statusIndicator.classList.add('disconnected');
+          statusText.textContent = 'Desconnectat';
+
+          // Reconnect after 3 seconds
+          reconnectInterval = setInterval(() => {
+            console.log('Intentant reconnectar...');
+            statusText.textContent = 'Reconnectant...';
+            connect();
+          }, 3000);
+        };
+      }
+
+      function updateScreenshot(base64Image) {
+        if (base64Image) {
+          screenshotContainer.classList.remove('empty');
+          screenshotContainer.innerHTML = `<img src="data:image/png;base64,${base64Image}" alt="Game Screenshot">`;
+        }
+      }
+
+      function updateLogs(logs) {
+        if (logs && logs.length > 0) {
+          logsContainer.innerHTML = logs
+            .map((log, index) => `<div class="log-entry">${escapeHtml(log)}</div>`)
+            .join('');
+          logsContainer.scrollTop = logsContainer.scrollHeight;
+        } else {
+          logsContainer.innerHTML = '<div class="empty-logs">Esperant registres...</div>';
+        }
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      // Initialize connection
+      connect();
+    </script>
+  </body>
+</html>

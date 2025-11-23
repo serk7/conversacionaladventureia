@@ -32,7 +32,7 @@ export async function listWindows(): Promise<XWindow[]> {
 export async function screenshotWindowById(windowId: string): Promise<Buffer> {
   const { stdout } = await execFileAsync(
     'bash',
-    ['-lc', `xwd -id ${windowId} -silent | convert xwd:- -crop 1300x1100+200+100 png:-`],
+    ['-lc', `xwd -id ${windowId} -silent | convert xwd:- -crop 1300x1000+200+100 png:-`],
     {
       encoding: 'buffer',
       maxBuffer: 1024 * 1024 * 100,

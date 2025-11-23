@@ -1,13 +1,17 @@
 import * as screenshotWindow from './tools/screenshotWindow';
 import ollama from 'ollama';
 import { execSync } from 'child_process';
+import { MonitorServer } from './tools/MonitorServer';
 
 const log: string[] = [];
-
 const commandHistory: string[] = [];
+const monitorServer = new MonitorServer(3000);
 
 async function getImageDescriptionAndText(): Promise<string> {
   const screenshot = await screenshotWindow.screenshotWindowByTitleSubstring('emulation');
+
+  monitorServer.updateScreenshot(screenshot);
+
   const imageText = await ollama.chat({
     model: 'deepseek-ocr:latest',
     messages: [
@@ -107,10 +111,13 @@ async function addToLog(entry: string): Promise<void> {
   }
   for (const e of newEntries) {
     log.push(e);
+    monitorServer.addLog(e);
   }
 }
 
 async function main() {
+  await monitorServer.start();
+
   while (true) {
     let result: string = await getImageDescriptionAndText();
 
